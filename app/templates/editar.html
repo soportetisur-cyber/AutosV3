@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}Editar {{ tipo|title }} — Control Vehicular{% endblock %}
+
+{% block content %}
+<div class="page" style="max-width: 650px; margin: 0 auto;">
+    <header style="margin-bottom:2rem; display:flex; align-items:center; gap:1rem;">
+        <div style="width:48px;height:48px;background:var(--surface2);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;">✏️</div>
+        <div>
+            <h1 style="font-size:1.5rem;font-weight:700;margin-bottom:0.25rem;">Editar {{ tipo|title }}</h1>
+            <p style="color:var(--muted);font-size:0.875rem;">Actualización de información en base de datos</p>
+        </div>
+    </header>
+
+    <div class="card" style="padding: 2rem;">
+        <form method="POST">
+            {% if tipo == 'usuario' %}
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Usuario (Login)</label>
+                        <input type="text" name="username" class="form-input" value="{{ data.username }}" required {% if session.get('rol') != 'admin' %}readonly style="opacity: 0.7;"{% endif %}>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Rol del Sistema</label>
+                        {% if session.get('rol') == 'admin' %}
+                        <select name="rol" id="select_rol" class="form-select" onchange="toggleMatrizPermisos()">
+                            <option value="usuario" {% if data.rol == 'usuario' %}selected{% endif %}>Operador Regular / Conductor</option>
+                            <option value="supervisor" {% if data.rol == 'supervisor' %}selected{% endif %}>Supervisor de Turno</option>
+                            <option value="admin" {% if data.rol == 'admin' %}selected{% endif %}>Administrador Global</option>
+                        </select>
+                        {% else %}
+                        <input type="text" class="form-input" value="{{ data.rol|title }}" readonly style="opacity: 0.7;">
+                        <input type="hidden" name="rol" value="{{ data.rol }}">
+                        {% endif %}
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label class="form-label">Nombre Completo</label>
+                    <input type="text" name="nombre_completo" class="form-input" value="{{ data.nombre_completo }}" required {% if session.get('rol') != 'admin' %}readonly style="opacity: 0.7;"{% endif %}>
+                </div>
+
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Licencia</label>
+                        <input type="text" name="licencia" class="form-input" value="{{ data.licencia or '' }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Teléfono</label>
+                        <input type="text" name="telefono" class="form-input" value="{{ data.telefono or '' }}">
+                    </div>
+                </div>
+
+                {% if session.get('rol') == 'admin' %}
+                <div class="form-group">
+                    <label class="form-label">Nueva Contraseña (Opcional)</label>
+                    <input type="password" name="password" class="form-input" placeholder="Dejar en blanco para conservar la actual">
+                </div>
+
+                <div id="contenedor_permisos" style="display: {% if data.rol == 'supervisor' %}block{% else %}none{% endif %}; background: var(--surface2); padding: 1.25rem; border-radius: 8px; border: 1px solid var(--border); margin-top: 1.5rem; margin-bottom: 1.5rem;">
+                    <span style="display:block; font-size: 0.75rem; color: var(--yellow); font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem; letter-spacing: 0.5px;">⚙️ Matriz de Permisos Granular</span>
+                    <p style="font-size: 0.75rem; color: var(--muted); margin-bottom: 1rem;">Activa uno a uno los accesos permitidos para este Supervisor:</p>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text); cursor: pointer;">
+                            <input type="checkbox" name="permisos" value="ver_gestion" style="width:1.1rem; height:1.1rem; accent-color:var(--green);" {% if 'ver_gestion' in permisos_actuales %}checked{% endif %}> 🖥️ Ver Panel Gestión
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text); cursor: pointer;">
+                            <input type="checkbox" name="permisos" value="gestionar_usuarios" style="width:1.1rem; height:1.1rem; accent-color:var(--green);" {% if 'gestionar_usuarios' in permisos_actuales %}checked{% endif %}> 👥 Alta/Baja Usuarios
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text); cursor: pointer;">
+                            <input type="checkbox" name="permisos" value="gestionar_vehiculos" style="width:1.1rem; height:1.1rem; accent-color:var(--green);" {% if 'gestionar_vehiculos' in permisos_actuales %}checked{% endif %}> 🚙 Alta/Baja Vehículos
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text); cursor: pointer;">
+                            <input type="checkbox" name="permisos" value="aprobar_reservas" style="width:1.1rem; height:1.1rem; accent-color:var(--green);" {% if 'aprobar_reservas' in permisos_actuales %}checked{% endif %}> 📅 Autorizar Rutas
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text); cursor: pointer;">
+                            <input type="checkbox" name="permisos" value="editar_registros" style="width:1.1rem; height:1.1rem; accent-color:var(--green);" {% if 'editar_registros' in permisos_actuales %}checked{% endif %}> ✏️ Editar Registros
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text); cursor: pointer;">
+                            <input type="checkbox" name="permisos" value="eliminar_registros" style="width:1.1rem; height:1.1rem; accent-color:var(--green);" {% if 'eliminar_registros' in permisos_actuales %}checked{% endif %}> 🗑️ Eliminar Historial
+                        </label>
+                    </div>
+                </div>
+                {% endif %}
+
+            {% elif tipo == 'vehiculo' %}
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Placa</label>
+                        <input type="text" name="placa" class="form-input" value="{{ data.placa }}" required {% if session.get('rol') != 'admin' and 'gestionar_vehiculos' not in session.get('permisos', []) %}readonly style="opacity: 0.7;"{% endif %}>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Estado</label>
+                        <select name="estado" class="form-select">
+                            <option value="disponible" {% if data.estado == 'disponible' %}selected{% endif %}>Disponible</option>
+                            <option value="en_transito" {% if data.estado == 'en_transito' %}selected{% endif %}>En Tránsito</option>
+                            <option value="mantenimiento" {% if data.estado == 'mantenimiento' %}selected{% endif %}>Mantenimiento</option>
+                            <option value="fuera_servicio" {% if data.estado == 'fuera_servicio' %}selected{% endif %}>Fuera de Servicio</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="grid-2">
+                    <div class="form-group">
+                        <label class="form-label">Marca</label>
+                        <input type="text" name="marca" class="form-input" value="{{ data.marca }}" required {% if session.get('rol') != 'admin' and 'gestionar_vehiculos' not in session.get('permisos', []) %}readonly style="opacity: 0.7;"{% endif %}>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Modelo / Año</label>
+                        <input type="text" name="modelo" class="form-input" value="{{ data.modelo }}" required {% if session.get('rol') != 'admin' and 'gestionar_vehiculos' not in session.get('permisos', []) %}readonly style="opacity: 0.7;"{% endif %}>
+                    </div>
+                </div>
+            {% endif %}
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:2.5rem; padding-top: 1.5rem; border-top: 1px solid var(--border);">
+                <a href="{{ url_for('core.gestion_flota') }}" class="btn btn-ghost">Cancelar</a>
+                <button type="submit" class="btn btn-green">Guardar Cambios</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if tipo == 'usuario' and session.get('rol') == 'admin' %}
+<script>
+// Motor reactivo para mostrar u ocultar la matriz si se cambia el rol durante la edición
+function toggleMatrizPermisos() {
+    var rolSeleccionado = document.getElementById('select_rol').value;
+    var contenedor = document.getElementById('contenedor_permisos');
+    
+    if (rolSeleccionado === 'supervisor') {
+        contenedor.style.display = 'block';
+    } else {
+        contenedor.style.display = 'none';
+        // Desmarcar todo preventivamente si pasa a ser Operador o Admin
+        var checkboxes = contenedor.querySelectorAll('input[type="checkbox"]');
+        checkboxes.forEach(function(cb) { cb.checked = false; });
+    }
+}
+</script>
+{% endif %}
+{% endblock %}

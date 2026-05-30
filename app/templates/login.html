@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iniciar Sesión — Control Vehicular</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { background-color: #0a0c10; color: #f1f5f9; font-family: 'Space Grotesk', sans-serif; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+        .login-card { background: #111318; border: 1px solid #1e2230; border-radius: 12px; padding: 2.5rem; width: 100%; max-width: 400px; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); }
+        .form-input { width: 100%; background: #181b22; border: 1px solid #1e2230; border-radius: 8px; padding: 0.75rem 1rem; color: #f1f5f9; margin-bottom: 1.5rem; outline: none; transition: border-color 0.15s; }
+        .form-input:focus { border-color: #22c55e; }
+        .btn-green { width: 100%; background: #22c55e; color: #000; font-weight: 600; padding: 0.75rem; border-radius: 8px; border: none; cursor: pointer; transition: background 0.15s; }
+        .btn-green:hover { background: #16a34a; }
+        .flash-error { background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.3); color: #f87171; padding: 0.75rem; border-radius: 8px; margin-bottom: 1.5rem; font-size: 0.875rem; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="login-card">
+    <div style="text-align: center; margin-bottom: 2rem;">
+        <div style="width: 56px; height: 56px; background: #22c55e; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">🚛</div>
+        <h1 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 0.25rem;">Control Vehicular</h1>
+        <p style="color: #64748b; font-size: 0.875rem;">Acceso al sistema de gestión</p>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for cat, msg in messages %}
+                <div class="flash-{{ cat }}">{{ msg }}</div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <form method="POST">
+        <label style="display: block; font-size: 0.75rem; color: #94a3b8; font-weight: 600; margin-bottom: 0.5rem;">USUARIO</label>
+        <input type="text" name="username" class="form-input" placeholder="Ej: admin" required autocomplete="off">
+
+        <label style="display: block; font-size: 0.75rem; color: #94a3b8; font-weight: 600; margin-bottom: 0.5rem;">CONTRASEÑA</label>
+        <input type="password" name="password" class="form-input" placeholder="••••••••" required>
+
+        <button type="submit" class="btn-green">Iniciar Sesión</button>
+    </form>
+</div>
+
+</body>
+</html>

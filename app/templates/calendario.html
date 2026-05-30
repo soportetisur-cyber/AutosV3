@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+{% block title %}Calendario de Rutas y Reservas — Control Vehicular{% endblock %}
+
+{% block content %}
+<script src='https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js'></script>
+
+<div class="page" style="max-width: 1300px;">
+    <header style="display:flex;align-items:center;gap:1rem;margin-bottom:1.5rem;">
+        <div style="width:48px;height:48px;background:var(--surface2);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;">📅</div>
+        <div>
+            <h1 style="font-size:1.5rem;font-weight:700;">Centro Unificado de Agenda y Reservas</h1>
+            <p style="color:var(--muted);font-size:0.875rem;">Haz clic en un día libre para agendar una ruta o gestiona las solicitudes pendientes en la bandeja inferior.</p>
+        </div>
+    </header>
+
+    <div class="card" style="padding: 1.5rem; margin-bottom: 2rem; min-height: 650px;">
+        <div id='calendar'></div>
+    </div>
+
+    <div class="card" style="padding: 1.5rem;">
+        <h2 style="font-size: 1.2rem; font-weight: 600; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem;">
+            📥 Bandeja de Control de Solicitudes
+        </h2>
+        
+        <div style="overflow-x: auto;">
+            <table class="table" style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="text-align: left; border-bottom: 2px solid var(--border);">
+                        <th style="padding: 0.75rem;">Fecha de Uso</th>
+                        <th style="padding: 0.75rem;">Solicitante</th>
+                        <th style="padding: 0.75rem;">Destino</th>
+                        <th style="padding: 0.75rem;">Motivo</th>
+                        <th style="padding: 0.75rem;">Unidad Sugerida</th>
+                        <th style="padding: 0.75rem;">Estado / Asignación</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for r in reservas %}
+                    <tr style="border-bottom: 1px solid var(--border);">
+                        <td style="padding: 0.75rem; font-weight: 600;">{{ r.fecha_uso }}</td>
+                        <td style="padding: 0.75rem;">{{ r.solicitante if r.solicitante else 'Tú' }}</td>
+                        <td style="padding: 0.75rem;">{{ r.destino }}</td>
+                        <td style="padding: 0.75rem; color: var(--muted); font-size: 0.9rem;">{{ r.motivo }}</td>
+                        <td style="padding: 0.75rem;">
+                            {% if r.placa_solicitada %}
+                                <span style="background: rgba(59, 130, 246, 0.1); color: #3b82f6; padding: 4px 8px; border-radius: 6px; font-size: 0.85rem; font-weight: 600;">🚙 {{ r.placa_solicitada }}</span>
+                            {% else %}
+                                <span style="color: var(--muted); font-size: 0.85rem;">Cualquiera disponible</span>
+                            {% endif %}
+                        </td>
+                        <td style="padding: 0.75rem;">
+                            {% if r.estado == 'pendiente' %}
+                                {% if session.rol == 'admin' or 'aprobar_reservas' in session.permisos %}
+                                    <form method="POST" action="{{ url_for('core.gestionar_reserva', id=r.id) }}" style="display: flex; gap: 0.5rem; align-items: center;">
+                                        <select name="vehiculo_id" class="form-select" style="padding: 0.4rem; font-size: 0.85rem; width: auto; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); color: var(--text);" required>
+                                            <option value="">-- Asignar Unidad --</option>
+                                            {% for v in vehiculos_catalogo %}
+                                                {% set vid_str = v.id | string %}
+                                                {% set ocupado = (vid_str in bloqueos_dict) and (r.fecha_uso in bloqueos_dict[vid_str]) %}
+                                                
+                                                <option value="{{ v.id }}" {% if ocupado %}disabled style="color:#ef4444;"{% endif %} {% if r.vehiculo_solicitado_id == v.id and not ocupado %}selected{% endif %}>
+                                                    {{ v.placa }} ({{ v.marca }}) {% if ocupado %} [Ocupada ese día]{% endif %}
+                                                </option>
+                                            {% endfor %}
+                                        </select>
+                                        <button type="submit" name="accion" value="aprobar" class="btn btn-green" style="padding: 0.4rem 0.8rem; font-size: 0.85rem;">✓ Aprobar</button>
+                                        <button type="submit" name="accion" value="rechazar" class="btn badge-red" style="padding: 0.4rem 0.8rem; font-size: 0.85rem; border: none; cursor: pointer; border-radius: 6px;">✕ Rechazar</button>
+                                    </form>
+                                {% else %}
+                                    <span class="badge" style="background:#eab308; color:#000;">⏳ Pendiente</span>
+                                {% endif %}
+                            {% else %}
+                                <span class="badge" style="background:#22c55e; color:#000;">✓ Asignado: {{ r.placa }}</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="6" style="padding: 2rem; text-align: center; color: var(--muted);">No hay solicitudes activas registradas en la bandeja.</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="modalCrear" style="display:none; position:fixed; z-index:9999; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.85); align-items:center; justify-content:center; padding:1rem; backdrop-filter:blur(6px);">
+    <div class="card" style="width: 100%; max-width: 550px; position: relative; padding: 2rem;">
+        <span onclick="cerrarModal('modalCrear')" style="position:absolute; top:1.2rem; right:1.5rem; font-size:1.8rem; cursor:pointer; color:var(--muted); transition: color 0.2s;">&times;</span>
+        <h2 style="margin-bottom: 2rem; font-size: 1.4rem; color: var(--text); border-bottom: 1px solid var(--border); padding-bottom: 1rem;">Solicitar Nueva Ruta</h2>
+        
+        <form method="POST" action="{{ url_for('core.calendario') }}">
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label class="form-label" style="margin-bottom: 0.5rem; display: block; font-weight: 600; color: var(--text);">Fecha del Viaje</label>
+                <input type="date" id="crear_fecha" name="fecha_uso" class="form-input" required readonly style="background:var(--surface2); opacity: 0.8; padding: 0.75rem;">
+            </div>
+            
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label class="form-label" style="margin-bottom: 0.5rem; display: block; font-weight: 600; color: var(--text);">Destino <span class="req" style="color: var(--green);">*</span></label>
+                <input type="text" name="destino" class="form-input" placeholder="Ej: Planta Industrial Sur" required style="padding: 0.75rem;">
+            </div>
+            
+            <div class="form-group" style="margin-bottom: 2rem;">
+                <label class="form-label" style="margin-bottom: 0.5rem; display: block; font-weight: 600; color: var(--text);">Motivo o Justificación <span class="req" style="color: var(--green);">*</span></label>
+                <input type="text" name="motivo" class="form-input" placeholder="Ej: Entrega de material pesado" required style="padding: 0.75rem;">
+            </div>
+
+            <div class="form-group" style="margin-bottom: 1.5rem; background: var(--surface2); padding: 1.25rem; border-radius: 8px; border: 1px solid var(--border);">
+                <label class="form-label" style="margin-bottom: 0.75rem; display: block; font-weight: 600; color: var(--text);">¿Solicitas alguna unidad en específico? (Opcional)</label>
+                <select name="vehiculo_solicitado_id" id="crear_vehiculo_solicitado" class="form-select" style="width: 100%; padding: 0.75rem; border-radius: 6px; background: var(--bg); border: 1px solid var(--border); color: var(--text);">
+                    <option value="">Sin preferencia (Cualquier unidad disponible)</option>
+                    {% for v in vehiculos_catalogo %}
+                        <option value="{{ v.id }}">🚙 {{ v.placa }} — {{ v.marca }} {{ v.modelo }}</option>
+                    {% endfor %}
+                </select>
+                <small style="color:var(--muted); font-size:0.8rem; display:block; margin-top:0.75rem; line-height: 1.4;">El sistema ocultará las unidades que ya estén agendadas oficialmente para esta fecha.</small>
+            </div>
+
+            {% if session.get('rol') in ['admin', 'supervisor'] %}
+            <div class="form-group" style="margin-bottom: 2rem;">
+                <label class="form-label" style="margin-bottom: 0.5rem; display: block; font-weight: 600; color: var(--text);">Asignar a Nombre de (Conductor)</label>
+                <select name="solicitante_id" class="form-select" style="width: 100%; padding: 0.75rem; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); color: var(--text);">
+                    <option value="{{ session.get('usuario_id') }}">Yo ({{ session.get('nombre_completo') }})</option>
+                    {% for u in usuarios_lista %}
+                        <option value="{{ u.id }}">{{ u.nombre_completo }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            {% endif %}
+
+            <div style="display:flex; justify-content:flex-end; gap:1rem; margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem;">
+                <button type="button" class="btn btn-ghost" onclick="cerrarModal('modalCrear')" style="padding: 0.75rem 1.5rem;">Cancelar</button>
+                <button type="submit" class="btn btn-green" style="padding: 0.75rem 1.5rem; font-weight: bold;">Enviar Solicitud</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div id="modalEditar" style="display:none; position:fixed; z-index:9999; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.85); align-items:center; justify-content:center; padding:1rem; backdrop-filter:blur(6px);">
+    <div class="card" style="width: 100%; max-width: 550px; position: relative; padding: 2rem;">
+        <span onclick="cerrarModal('modalEditar')" style="position:absolute; top:1.2rem; right:1.5rem; font-size:1.8rem; cursor:pointer; color:var(--muted); transition: color 0.2s;">&times;</span>
+        <h2 style="margin-bottom: 1rem; font-size: 1.4rem; color: var(--text);">Detalles de la Reserva</h2>
+        
+        <div id="detalles_extra" style="font-size: 0.9rem; color:var(--muted); margin-bottom: 2rem; background: var(--surface2); padding: 1rem; border-radius: 8px; line-height: 1.6;"></div>
+        
+        <form id="formEditar" method="POST">
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label class="form-label" style="margin-bottom: 0.5rem; display: block; font-weight: 600;">Fecha de Uso</label>
+                <input type="date" id="edit_fecha" name="fecha_uso" class="form-input" required style="padding: 0.75rem;">
+            </div>
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label class="form-label" style="margin-bottom: 0.5rem; display: block; font-weight: 600;">Destino</label>
+                <input type="text" id="edit_destino" name="destino" class="form-input" required style="padding: 0.75rem;">
+            </div>
+            <div class="form-group" style="margin-bottom: 1.5rem;">
+                <label class="form-label" style="margin-bottom: 0.5rem; display: block; font-weight: 600;">Motivo</label>
+                <input type="text" id="edit_motivo" name="motivo" class="form-input" required style="padding: 0.75rem;">
+            </div>
+            <div class="form-group" style="margin-bottom: 2rem;">
+                <label class="form-label" style="margin-bottom: 0.5rem; display: block; font-weight: 600;">Cambiar Unidad Solicitada</label>
+                <select id="edit_vehiculo_solicitado" name="vehiculo_solicitado_id" class="form-select" style="width: 100%; padding: 0.75rem; border-radius: 6px; background: var(--surface2); border: 1px solid var(--border); color: var(--text);">
+                    <option value="">Sin preferencia (Cualquiera disponible)</option>
+                    {% for v in vehiculos_catalogo %}
+                        <option value="{{ v.id }}">🚙 {{ v.placa }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items: center; margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1.5rem;">
+                <button type="button" class="btn badge-red" onclick="enviarEliminar()" style="border:none; cursor:pointer; padding: 0.6rem 1rem; border-radius: 6px;">🗑️ Cancelar Reserva</button>
+                <div style="display:flex; gap:1rem;">
+                    <button type="button" class="btn btn-ghost" onclick="cerrarModal('modalEditar')" style="padding: 0.75rem 1.5rem;">Cerrar</button>
+                    <button type="submit" class="btn btn-green" style="padding: 0.75rem 1.5rem; font-weight: bold;">Guardar Cambios</button>
+                </div>
+            </div>
+        </form>
+        <form id="formEliminar" method="POST" style="display:none;"></form>
+    </div>
+</div>
+
+<style>
+    .card span:hover { color: var(--red) !important; }
+    .fc-theme-standard td, .fc-theme-standard th { border-color: var(--border) !important; }
+    .fc .fc-button-primary { background-color: var(--surface2) !important; border-color: var(--border) !important; color: var(--text) !important; }
+    .fc .fc-button-primary:hover { background-color: var(--surface) !important; }
+    .fc .fc-button-active { background-color: var(--green) !important; border-color: var(--green) !important; color: #000 !important; font-weight: bold;}
+    .fc-col-header-cell-cushion, .fc-daygrid-day-number { color: var(--text) !important; text-decoration: none !important; }
+    .fc-event { cursor: pointer; padding: 2px 4px; border-radius: 4px; }
+    .fc-event-title { font-weight: 600; font-size: 0.8rem;}
+    .fc-day-today { background-color: rgba(34, 197, 94, 0.05) !important; }
+</style>
+
+<script>
+    // Inyectamos el JSON dictado por Python con las fechas ocupadas por unidad
+    const bloqueosUnidades = {{ bloqueos_json | default('{}') | safe }};
+    
+    // Función central que evalúa y tacha opciones si chocan con fechas aprobadas
+    function filtrarUnidadesPorFecha(fechaSeleccionada, selectId) {
+        const select = document.getElementById(selectId);
+        if(!select) return;
+        
+        const options = select.getElementsByTagName('option');
+        for(let i = 1; i < options.length; i++) {
+            const vid = options[i].value;
+            // 1. Limpiamos cualquier rastro rojo de un clic anterior
+            options[i].text = options[i].text.replace(' [Ocupada en esta fecha]', '');
+            
+            // 2. Si el vehículo tiene reservas y esta fecha exacta está en su lista: ¡Bloqueado!
+            if (bloqueosUnidades[vid] && bloqueosUnidades[vid].includes(fechaSeleccionada)) {
+                options[i].disabled = true;
+                options[i].style.color = '#ef4444';
+                options[i].text += ' [Ocupada en esta fecha]';
+            } else {
+                options[i].disabled = false;
+                options[i].style.color = '';
+            }
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        // Detectar si el usuario escribe una fecha manual
+        document.getElementById('crear_fecha').addEventListener('change', function(e) {
+            filtrarUnidadesPorFecha(e.target.value, 'crear_vehiculo_solicitado');
+        });
+        document.getElementById('edit_fecha').addEventListener('change', function(e) {
+            filtrarUnidadesPorFecha(e.target.value, 'edit_vehiculo_solicitado');
+        });
+
+        var calendarEl = document.getElementById('calendar');
+        var calendar = new FullCalendar.Calendar(calendarEl, {
+            initialView: 'dayGridMonth',
+            locale: 'es',
+            headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek' },
+            events: '/api/eventos-calendario',
+            
+            dateClick: function(info) {
+                const hoy = new Date().toISOString().split('T')[0];
+                if(info.dateStr < hoy) { alert('No puedes agendar rutas en fechas pasadas.'); return; }
+                
+                document.getElementById('crear_fecha').value = info.dateStr;
+                // Disparamos el filtro JS antes de mostrar el modal
+                filtrarUnidadesPorFecha(info.dateStr, 'crear_vehiculo_solicitado');
+                
+                document.getElementById('modalCrear').style.display = 'flex';
+            },
+
+            eventClick: function(info) {
+                const fechaStr = info.event.startStr.split('T')[0];
+                document.getElementById('edit_fecha').value = fechaStr;
+                
+                document.getElementById('edit_destino').value = info.event.extendedProps.destino;
+                document.getElementById('edit_motivo').value = info.event.extendedProps.motivo;
+                document.getElementById('detalles_extra').innerHTML = `
+                    <div style="display:flex; justify-content:space-between; margin-bottom:0.5rem;">
+                        <strong>Solicitante:</strong> <span>${info.event.extendedProps.solicitante}</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; margin-bottom:0.5rem;">
+                        <strong>Unidad Asignada/Sugerida:</strong> <span>${info.event.extendedProps.unidad_sugerida}</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between;">
+                        <strong>Estado Actual:</strong> 
+                        <span style="color: ${
+                            info.event.extendedProps.estado === 'Pendiente' ? '#eab308' : 
+                            info.event.extendedProps.estado === 'Aprobada' ? '#22c55e' : 
+                            info.event.extendedProps.estado === 'Rechazada' ? '#ef4444' : '#3b82f6'
+                        }; font-weight:bold; padding: 2px 8px; background: var(--bg); border-radius: 4px;">
+                            ${info.event.extendedProps.estado}
+                        </span>
+                    </div>
+                `;
+                // Disparamos el filtro JS para la pantalla de editar
+                filtrarUnidadesPorFecha(fechaStr, 'edit_vehiculo_solicitado');
+                
+                const id = info.event.id;
+                document.getElementById('formEditar').action = `/calendario/actualizar/${id}`;
+                document.getElementById('formEliminar').action = `/calendario/eliminar/${id}`;
+                document.getElementById('modalEditar').style.display = 'flex';
+            }
+        });
+        calendar.render();
+    });
+
+    function cerrarModal(id) { document.getElementById(id).style.display = 'none'; }
+    function enviarEliminar() {
+        if(confirm('⚠️ ¿Estás seguro de cancelar esta solicitud?')) {
+            document.getElementById('formEliminar').submit();
+        }
+    }
+</script>
+{% endblock %}

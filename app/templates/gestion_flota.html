@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% block title %}Gestión de Flota — Control Vehicular{% endblock %}
+
+{% block content %}
+<div class="page" style="max-width: 1200px;">
+    <header style="margin-bottom:2rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+        <div style="display:flex; align-items:center; gap:1rem;">
+            <div style="width:48px;height:48px;background:var(--surface2);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;">⚙️</div>
+            <div>
+                <h1 style="font-size:1.5rem;font-weight:700;margin-bottom:0.25rem;">Gestión de Flota</h1>
+                <p style="color:var(--muted);font-size:0.875rem;">Administración de unidades y personal con matriz de seguridad</p>
+            </div>
+        </div>
+    </header>
+
+    <div class="card" style="margin-bottom: 2rem;">
+        <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <span>🚛</span> <h3 style="font-weight: 600;">Catálogo de Vehículos</h3>
+            </div>
+            <!-- SECCIÓN CORREGIDA: Validar permisos para el botón de Nuevo Vehículo -->
+            {% if session.get('rol') == 'admin' or 'gestionar_vehiculos' in session.get('permisos', []) %}
+            <button class="btn btn-green" onclick="document.getElementById('modal-vehiculo').style.display='flex'" style="padding: 0.4rem 0.8rem; font-size: 0.75rem;">+ Nuevo Vehículo</button>
+            {% endif %}
+        </div>
+        <div style="overflow-x: auto;">
+            <table class="table">
+                <thead>
+                    <tr><th>Placa</th><th>Marca / Modelo</th><th>Estado</th><th>Acciones</th></tr>
+                </thead>
+                <tbody>
+                    {% for v in vehiculos %}
+                    <tr>
+                        <td class="mono" style="font-weight:600; color:var(--text);">{{ v.placa }}</td>
+                        <td>{{ v.marca }} {{ v.modelo }}</td>
+                        <td>
+                            <span class="badge {% if v.estado == 'disponible' %}badge-green{% elif v.estado == 'en_transito' %}badge-yellow{% elif v.estado == 'mantenimiento' %}badge-blue{% else %}badge-red{% endif %}">
+                                {{ v.estado|replace('_', ' ')|title }}
+                            </span>
+                        </td>
+                        <td>
+                            <div style="display:flex; gap:0.4rem;">
+                                <!-- SECCIÓN CORREGIDA: Validar permisos de edición -->
+                                {% if session.get('rol') == 'admin' or 'editar_registros' in session.get('permisos', []) or 'gestionar_vehiculos' in session.get('permisos', []) %}
+                                <a href="{{ url_for('core.editar', tipo='vehiculo', id=v.id) }}" class="btn btn-ghost" style="padding:0.2rem 0.5rem;font-size:0.7rem;">✏️</a>
+                                {% endif %}
+                                
+                                <!-- SECCIÓN CORREGIDA: Validar permisos para botón de eliminar -->
+                                {% if session.get('rol') == 'admin' or 'gestionar_vehiculos' in session.get('permisos', []) %}
+                                <form method="POST" action="{{ url_for('core.eliminar_vehiculo', vid=v.id) }}" onsubmit="return confirm('¿Dar de baja este vehículo?');">
+                                    <button type="submit" class="btn badge-red" style="padding:0.2rem 0.5rem;font-size:0.7rem;border:none;">✖</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- SECCIÓN CORREGIDA: Todo el bloque de usuarios requiere permiso gestionar_usuarios -->
+    {% if session.get('rol') == 'admin' or 'gestionar_usuarios' in session.get('permisos', []) %}
+    <div class="card" style="margin-bottom: 2rem;">
+        <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                <span>👥</span> <h3 style="font-weight: 600;">Directorio de Usuarios</h3>
+            </div>
+            {% if session.get('rol') == 'admin' or 'gestionar_usuarios' in session.get('permisos', []) %}
+            <button class="btn btn-green" onclick="document.getElementById('modal-usuario').style.display='flex'" style="padding: 0.4rem 0.8rem; font-size: 0.75rem;">+ Nuevo Usuario</button>
+            {% endif %}
+        </div>
+        <div style="overflow-x: auto;">
+            <table class="table">
+                <thead>
+                    <tr><th>Usuario</th><th>Nombre / Contacto</th><th>Rol</th><th>Acciones</th></tr>
+                </thead>
+                <tbody>
+                    {% for u in usuarios %}
+                    <tr>
+                        <td class="mono" style="font-weight:600; color:var(--text);">{{ u.username }}</td>
+                        <td>
+                            <div style="font-weight:500; color:var(--text);">{{ u.nombre_completo }}</div>
+                            <div style="font-size:0.75rem; color:var(--muted); margin-top:0.2rem;">📞 {{ u.telefono or '—' }} | 🪪 Licencia: {{ u.licencia or '—' }}</div>
+                        </td>
+                        <td>
+                            <span class="badge {% if u.rol == 'admin' %}badge-purple{% elif u.rol == 'supervisor' %}badge-blue{% else %}badge-green{% endif %}">{{ u.rol|title }}</span>
+                            
+                            {% if u.permisos and u.permisos != '[]' and u.permisos != '["all"]' %}
+                            <div style="font-size:0.6rem; color:var(--yellow); margin-top:0.3rem; text-transform:uppercase; font-weight:700;">+ Permisos Modulares</div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div style="display:flex; gap:0.4rem;">
+                                {% if session.get('rol') == 'admin' or 'editar_registros' in session.get('permisos', []) or 'gestionar_usuarios' in session.get('permisos', []) %}
+                                <a href="{{ url_for('core.editar', tipo='usuario', id=u.id) }}" class="btn btn-ghost" style="padding:0.2rem 0.5rem;font-size:0.7rem;">✏️</a>
+                                {% endif %}
+                                
+                                {% if session.get('rol') == 'admin' or 'gestionar_usuarios' in session.get('permisos', []) %}
+                                <form method="POST" action="{{ url_for('core.eliminar_usuario', uid=u.id) }}" onsubmit="return confirm('¿Dar de baja a este usuario?');">
+                                    <button type="submit" class="btn badge-red" style="padding:0.2rem 0.5rem;font-size:0.7rem;border:none;">✖</button>
+                                </form>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- SECCIÓN CORREGIDA: Cargar el Modal de Vehículo si tiene permisos -->
+    {% if session.get('rol') == 'admin' or 'gestionar_vehiculos' in session.get('permisos', []) %}
+    <div id="modal-vehiculo" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(10,12,16,0.8); z-index:99; align-items:center; justify-content:center; padding:1rem; backdrop-filter:blur(4px);">
+        <div class="card" style="max-width:500px; padding:2rem; width:100%;">
+            <h3 style="font-size:1.25rem; font-weight:700; margin-bottom:1.5rem;">Agregar Vehículo</h3>
+            <form method="POST" action="{{ url_for('core.agregar_vehiculo') }}">
+                <div class="grid-2">
+                    <div class="form-group"><label class="form-label">Placa <span class="req">*</span></label><input type="text" name="placa" class="form-input" required></div>
+                    <div class="form-group"><label class="form-label">Odómetro Inicial</label><input type="number" name="odometro" class="form-input" value="0"></div>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group"><label class="form-label">Marca <span class="req">*</span></label><input type="text" name="marca" class="form-input" required></div>
+                    <div class="form-group"><label class="form-label">Modelo / Año <span class="req">*</span></label><input type="text" name="modelo" class="form-input" required></div>
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:0.75rem; margin-top:1rem;">
+                    <button type="button" class="btn btn-ghost" onclick="document.getElementById('modal-vehiculo').style.display='none'">Cancelar</button>
+                    <button type="submit" class="btn btn-green">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- SECCIÓN CORREGIDA: Cargar el Modal de Usuario si tiene permisos -->
+    {% if session.get('rol') == 'admin' or 'gestionar_usuarios' in session.get('permisos', []) %}
+    <div id="modal-usuario" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(10,12,16,0.8); z-index:99; align-items:center; justify-content:center; padding:1rem; backdrop-filter:blur(4px);">
+        <div class="card" style="max-width:550px; padding:2rem; width:100%;">
+            <h3 style="font-size:1.25rem; font-weight:700; margin-bottom:1.5rem;">Crear Usuario</h3>
+            <form method="POST" action="{{ url_for('core.agregar_usuario') }}">
+                <div class="form-group">
+                    <label class="form-label">Nombre Completo <span class="req">*</span></label>
+                    <input type="text" name="nombre_completo" class="form-input" required>
+                </div>
+                <div class="grid-2">
+                    <div class="form-group"><label class="form-label">Usuario de Login <span class="req">*</span></label><input type="text" name="username" class="form-input" required></div>
+                    <div class="form-group"><label class="form-label">Contraseña <span class="req">*</span></label><input type="password" name="password" class="form-input" required></div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Rol del Sistema</label>
+                    <select name="rol" id="select_rol" class="form-select" onchange="toggleMatrizPermisos()">
+                        <option value="usuario">Operador Regular / Conductor</option>
+                        <option value="supervisor">Supervisor de Turno</option>
+                        <option value="admin">Administrador Global</option>
+                    </select>
+                </div>
+                
+                <div id="contenedor_permisos" style="display: none; background: var(--surface2); padding: 1.25rem; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 1.5rem;">
+                    <span style="display:block; font-size: 0.75rem; color: var(--yellow); font-weight: 700; text-transform: uppercase; margin-bottom: 0.25rem; letter-spacing: 0.5px;">⚙️ Matriz de Permisos Granular</span>
+                    <p style="font-size: 0.75rem; color: var(--muted); margin-bottom: 1rem;">Activa uno a uno los accesos permitidos para este Supervisor:</p>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text); cursor: pointer;">
+                            <input type="checkbox" name="permisos" value="ver_gestion" style="width:1.1rem; height:1.1rem; accent-color:var(--green);"> 🖥️ Ver Panel Gestión
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text); cursor: pointer;">
+                            <input type="checkbox" name="permisos" value="gestionar_usuarios" style="width:1.1rem; height:1.1rem; accent-color:var(--green);"> 👥 Alta/Baja Usuarios
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text); cursor: pointer;">
+                            <input type="checkbox" name="permisos" value="gestionar_vehiculos" style="width:1.1rem; height:1.1rem; accent-color:var(--green);"> 🚙 Alta/Baja Vehículos
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text); cursor: pointer;">
+                            <input type="checkbox" name="permisos" value="aprobar_reservas" style="width:1.1rem; height:1.1rem; accent-color:var(--green);"> 📅 Autorizar Rutas
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text); cursor: pointer;">
+                            <input type="checkbox" name="permisos" value="editar_registros" style="width:1.1rem; height:1.1rem; accent-color:var(--green);"> ✏️ Editar Registros
+                        </label>
+                        <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; color: var(--text); cursor: pointer;">
+                            <input type="checkbox" name="permisos" value="eliminar_registros" style="width:1.1rem; height:1.1rem; accent-color:var(--green);"> 🗑️ Eliminar Historial
+                        </label>
+                    </div>
+                </div>
+
+                <div style="display:flex; justify-content:flex-end; gap:0.75rem;">
+                    <button type="button" class="btn btn-ghost" onclick="document.getElementById('modal-usuario').style.display='none'">Cancelar</button>
+                    <button type="submit" class="btn btn-green">Crear Cuenta</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function toggleMatrizPermisos() {
+    var rolSeleccionado = document.getElementById('select_rol').value;
+    var contenedor = document.getElementById('contenedor_permisos');
+    
+    if (rolSeleccionado === 'supervisor') {
+        contenedor.style.display = 'block';
+    } else {
+        contenedor.style.display = 'none';
+        var checkboxes = contenedor.querySelectorAll('input[type="checkbox"]');
+        checkboxes.forEach(function(cb) { cb.checked = false; });
+    }
+}
+</script>
+{% endblock %}

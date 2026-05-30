@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}Registrar Salida — Control Vehicular{% endblock %}
+
+{% block content %}
+<div class="page" style="max-width:1100px;">
+    
+    {% if vehiculo_en_transito %}
+        <div class="card" style="padding: 3rem 2rem; text-align: center; max-width: 550px; margin: 4rem auto; border-top: 4px solid var(--yellow);">
+            <div style="font-size: 3.5rem; margin-bottom: 1rem;">⚠️</div>
+            <h2 style="font-size: 1.4rem; font-weight: 700; margin-bottom: 0.75rem; color: var(--text);">Registro de Salida Bloqueado</h2>
+            <p style="color: var(--muted); font-size: 0.95rem; line-height: 1.6; margin-bottom: 2rem;">
+                Actualmente tienes asignada la unidad <strong style="color: var(--yellow); font-family: monospace;">{{ vehiculo_en_transito.placa }}</strong> ({{ vehiculo_en_transito.marca }} {{ vehiculo_en_transito.modelo }}) en tránsito.<br><br>
+                Para poder registrar o solicitar una nueva salida de la base, primero debes reportar el retorno y las evidencias de tu unidad actual.
+            </p>
+            <a href="{{ url_for('core.registrar_entrada') }}" class="btn btn-green" style="width: 100%; justify-content: center; display: inline-flex; font-weight: 600; gap: 0.5rem;">
+                🔄 Registrar Entrada / Retorno de Unidad
+            </a>
+        </div>
+    {% else %}
+        <header style="display:flex;align-items:center;gap:1rem;margin-bottom:2rem;">
+            <div style="width:48px;height:48px;background:var(--green);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;">↗</div>
+            <div>
+                <h1 style="font-size:1.5rem;font-weight:700;">Registrar Salida</h1>
+                <p style="color:var(--muted);font-size:0.875rem;">Complete los datos del vehículo y conductor</p>
+            </div>
+        </header>
+
+        <form method="POST" enctype="multipart/form-data">
+            {% if reserva_activa %}
+            <div class="flash-success" style="display:flex; align-items:center; gap:0.5rem; border-color:var(--green); margin-bottom:1.5rem;">
+                <span style="font-size:1.2rem;">✨</span>
+                <div>
+                    <strong>Tienes una reserva aprobada.</strong> 
+                    <br>La unidad, el destino y el motivo han sido autocompletados por tu supervisor.
+                </div>
+            </div>
+            <input type="hidden" name="reserva_id" value="{{ reserva_activa.reserva_id }}">
+            {% endif %}
+
+            <div class="grid-2" style="margin-bottom:1rem;align-items:start;">
+                
+                <div class="card" style="padding:1.5rem;">
+                    <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1.25rem;">
+                        <span>🚗</span>
+                        <span style="font-weight:600;font-size:0.95rem;">Asignación Operativa</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Placa del Vehículo <span class="req">*</span></label>
+                        
+                        {% if reserva_activa %}
+                        <input type="hidden" name="vehiculo_id" value="{{ reserva_activa.vehiculo_id }}">
+                        <input type="text" class="form-input" value="{{ reserva_activa.placa }} — {{ reserva_activa.marca }} {{ reserva_activa.modelo }}" readonly style="background: rgba(34,197,94,0.05); color: var(--green); border-color: var(--green); font-weight: 600; cursor:not-allowed;">
+                        {% else %}
+                        <select name="vehiculo_id" id="vehiculo_id" class="form-select" required onchange="loadOdometro(this)">
+                            <option value="">Seleccionar vehículo</option>
+                            {% for v in vehiculos %}
+                            <option value="{{ v.id }}" data-odometro="{{ v.odometro }}">{{ v.placa }} — {{ v.marca }} {{ v.modelo }}</option>
+                            {% endfor %}
+                        </select>
+                        {% endif %}
+                    </div>
+
+                    {% if session.get('rol') in ['admin', 'supervisor'] %}
+                    <div class="form-group">
+                        <label class="form-label">Conductor Asignado <span class="req">*</span></label>
+                        <select name="conductor_id" class="form-select" required>
+                            <option value="">Seleccionar conductor</option>
+                            {% for c in conductores %}
+                            <option value="{{ c.id }}">{{ c.nombre_completo }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% else %}
+                    <div class="form-group">
+                        <label class="form-label">Conductor</label>
+                        <input type="text" class="form-input" style="background: var(--surface2); color: var(--green); font-weight: 600;" value="{{ session.get('nombre_completo') }}" readonly>
+                        <p style="font-size:0.7rem; color:var(--muted); margin-top:0.35rem;">El viaje se registrará bajo tu identidad.</p>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <div class="card" style="padding:1.5rem;">
+                    <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1.25rem;">
+                        <span>📍</span>
+                        <span style="font-weight:600;font-size:0.95rem;">Detalles del Viaje</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Destino <span class="req">*</span></label>
+                        <input type="text" name="destino" class="form-input" value="{{ reserva_activa.destino if reserva_activa else '' }}" placeholder="Ej: Bodega Central" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Motivo del Viaje <span class="req">*</span></label>
+                        <input type="text" name="motivo" class="form-input" value="{{ reserva_activa.motivo if reserva_activa else '' }}" placeholder="Ej: Entrega de mercancía" required>
+                    </div>
+
+                    <div class="grid-2" style="gap:0.75rem;">
+                        <div class="form-group">
+                            <label class="form-label">Pasajeros</label>
+                            <input type="number" name="pasajeros" class="form-input" value="0" min="0">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Odómetro Inicial (km) <span class="req">*</span></label>
+                            <input type="number" name="odometro" id="odometro" class="form-input" placeholder="Autocompletado" required readonly style="background: var(--surface2); cursor: not-allowed; opacity: 0.8;">
+                            <p style="font-size:0.7rem; color:var(--muted); margin-top:0.35rem;">Valor bloqueado. Se extrae de BD.</p>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Descripción de Carga</label>
+                        <textarea name="descripcion_carga" class="form-textarea" placeholder="Describa la carga (Opcional)..."></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label">Notas Adicionales</label>
+                        <textarea name="notas" class="form-textarea" placeholder="Observaciones (Opcional)..."></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card" style="padding:1.5rem;margin-bottom:1.5rem;">
+                <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem;">
+                    <span>📷</span>
+                    <span style="font-weight:600;font-size:0.95rem;">Evidencias Fotográficas</span>
+                </div>
+                <p style="font-size:0.75rem;color:var(--muted2);margin-bottom:1.25rem;">
+                    Toca cada recuadro para capturar fotos directamente con la cámara de tu celular.
+                </p>
+                
+                <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.75rem;">
+                    {% for i in range(1, 9) %}
+                    <label style="border:1px dashed var(--border); border-radius:10px; padding:1rem 0.5rem; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.4rem; cursor:pointer; transition:all 0.15s; min-height:110px; text-align:center; background: var(--surface);"
+                           onmouseover="this.style.borderColor='var(--green)'" onmouseout="if(!document.getElementById('foto_{{i}}').value) this.style.borderColor='var(--border)'" id="label_foto_{{i}}">
+                        <span id="icon_foto_{{i}}" style="font-size:1.3rem; opacity:0.4;">📷</span>
+                        <span id="text_foto_{{i}}" style="font-size:0.75rem; font-weight:600; color:var(--muted2);">Foto {{ i }}</span>
+                        <input type="file" name="fotos" id="foto_{{i}}" accept="image/*" capture="environment" style="display:none;" onchange="previewFile({{i}})">
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div style="display:flex;justify-content:flex-end;gap:0.75rem;">
+                <a href="{{ url_for('core.index') }}" class="btn btn-ghost">Cancelar</a>
+                <button type="submit" class="btn btn-green">↗ Registrar Salida</button>
+            </div>
+        </form>
+
+        <script>
+        // AUTO CARGAR EL ODÓMETRO SI VIENE PRE-ASIGNADO DE UNA RESERVA
+        window.onload = function() {
+            {% if reserva_activa %}
+                const inputOdo = document.getElementById('odometro');
+                inputOdo.value = "{{ reserva_activa.odometro }}";
+                inputOdo.min = "{{ reserva_activa.odometro }}";
+            {% endif %}
+        };
+
+        // CARGAR ODÓMETRO MANUALMENTE SI EL USUARIO SELECCIONA EL VEHÍCULO DE LA LISTA
+        function loadOdometro(sel) {
+            const opt = sel.options[sel.selectedIndex];
+            const input = document.getElementById('odometro');
+            if (opt && opt.dataset.odometro) {
+                input.value = opt.dataset.odometro;
+                input.min = opt.dataset.odometro;
+            } else {
+                input.value = '';
+                input.removeAttribute('min');
+            }
+        }
+
+        // CAMBIAR EL ASPECTO VISUAL DE LA CAJA CUANDO SE TOMA UNA FOTO
+        function previewFile(id) {
+            const input = document.getElementById('foto_' + id);
+            const label = document.getElementById('label_foto_' + id);
+            const icon = document.getElementById('icon_foto_' + id);
+            const text = document.getElementById('text_foto_' + id);
+            
+            if (input.files && input.files[0]) {
+                label.style.borderColor = 'var(--green)';
+                label.style.background = 'rgba(34, 197, 94, 0.05)';
+                icon.textContent = '✓';
+                icon.style.opacity = '1';
+                icon.style.color = 'var(--green)';
+                text.textContent = 'Capturada';
+                text.style.color = 'var(--green)';
+            }
+        }
+        </script>
+    {% endif %}
+
+</div>
+{% endblock %}

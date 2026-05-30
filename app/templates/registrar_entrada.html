@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Registrar Entrada — Control Vehicular{% endblock %}
+
+{% block content %}
+<div class="page" style="max-width:700px;">
+    <header style="display:flex;align-items:center;gap:1rem;margin-bottom:2rem;">
+        <div style="width:48px;height:48px;background:var(--yellow);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;color:#000;">↙</div>
+        <div>
+            <h1 style="font-size:1.5rem;font-weight:700;">Registrar Entrada</h1>
+            <p style="color:var(--muted);font-size:0.875rem;">Registre el retorno del vehículo a la base</p>
+        </div>
+    </header>
+
+    {% if not vehiculos %}
+    <div class="card" style="padding:3rem;text-align:center;">
+        <div style="font-size:2.5rem;margin-bottom:1rem;">🅿️</div>
+        <h3 style="font-weight:600;margin-bottom:0.5rem;">No tienes unidades a cargo en tránsito</h3>
+        <p style="color:var(--muted);font-size:0.875rem;margin-bottom:1.5rem;">Actualmente no cuentas con ningún vehículo bajo tu asignación pendiente de retorno.</p>
+        <a href="{{ url_for('core.historial') }}" class="btn btn-ghost">Ver mi historial</a>
+    </div>
+    {% else %}
+    <form method="POST" enctype="multipart/form-data">
+        <div class="card" style="padding:1.5rem;margin-bottom:1.5rem;">
+            <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1.25rem;">
+                <span>🚗</span>
+                <span style="font-weight:600;">Vehículo en Retorno</span>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Seleccionar Vehículo <span class="req">*</span></label>
+                <select name="vehiculo_id" id="vehiculo_id" class="form-select" required onchange="loadOdometroAnterior(this)">
+                    {% if vehiculos|length != 1 %}
+                    <option value="">Seleccionar unidad...</option>
+                    {% endif %}
+                    
+                    {% for v in vehiculos %}
+                    <option value="{{ v.id }}" data-odometro="{{ v.odometro_salida }}" {% if vehiculos|length == 1 %}selected{% endif %}>{{ v.placa }} — {{ v.marca }} {{ v.modelo }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">Odómetro de Llegada (km) <span class="req">*</span></label>
+                <input type="number" name="odometro" id="odometro" class="form-input" placeholder="Ej: 45350" required>
+                <p id="info_odometro" style="font-size:0.7rem;color:var(--muted);margin-top:0.35rem;">Selecciona una unidad para evaluar el kilometraje.</p>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0;">
+                <label class="form-label">Notas / Observaciones del Viaje</label>
+                <textarea name="notas" class="form-textarea" placeholder="Describa si hubo incidencias mecánicas o novedades..."></textarea>
+            </div>
+        </div>
+
+        <div class="card" style="padding:1.5rem;margin-bottom:1.5rem;">
+            <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:0.5rem;">
+                <span>📷</span>
+                <span style="font-weight:600;font-size:0.95rem;">Evidencias de Recepción</span>
+            </div>
+            <p style="font-size:0.75rem;color:var(--muted2);margin-bottom:1.25rem;">
+                Toca cada recuadro para adjuntar la fotografía del estado del vehículo y los documentos.
+            </p>
+            
+            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0.75rem;">
+                {% set labels = ['Frente', 'Lateral Derecho', 'Lateral Izquierdo', 'Parte Trasera', 'Odómetro', 'Licencia', 'Tarjeta de Circulación', 'Póliza Seguro'] %}
+                
+                {% for i in range(8) %}
+                <label style="border:1px dashed var(--border); border-radius:10px; padding:1rem 0.5rem; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:0.4rem; cursor:pointer; transition:all 0.15s; min-height:110px; text-align:center; background: var(--surface);"
+                       onmouseover="this.style.borderColor='var(--yellow)'" onmouseout="if(!document.getElementById('foto_{{i}}').value) this.style.borderColor='var(--border)'" id="label_foto_{{i}}">
+                    <span id="icon_foto_{{i}}", style="font-size:1.3rem; opacity:0.4;">📷</span>
+                    <span id="text_foto_{{i}}", style="font-size:0.75rem; font-weight:600; color:var(--muted2);">{{ labels[i] }}</span>
+                    <input type="file" name="fotos" id="foto_{{i}}" accept="image/*" capture="environment" style="display:none;" onchange="previewFile({{i}})">
+                </label>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:0.75rem;">
+            <a href="{{ url_for('core.registrar_salida') }}" class="btn btn-ghost">Cancelar</a>
+            <button type="submit" class="btn btn-yellow" style="color:#000;">↙ Registrar Entrada</button>
+        </div>
+    </form>
+    {% endif %}
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const select = document.getElementById('vehiculo_id');
+    if (select && select.value !== "") {
+        loadOdometroAnterior(select);
+    }
+});
+
+function loadOdometroAnterior(sel) {
+    const opt = sel.options[sel.selectedIndex];
+    const info = document.getElementById('info_odometro');
+    const input = document.getElementById('odometro');
+    
+    if (opt && opt.dataset.odometro && opt.dataset.odometro !== 'None') {
+        const odoSalida = opt.dataset.odometro;
+        input.value = odoSalida; 
+        input.min = odoSalida;   
+        info.innerHTML = `ⓘ Kilometraje de salida registrado: <strong style="color:var(--yellow);">${odoSalida} km</strong>. Digite el kilometraje actual completo de retorno.`;
+    } else {
+        input.value = '';
+        input.removeAttribute('min');
+        info.textContent = 'Introduce el kilometraje actual completo de retorno.';
+    }
+}
+
+function previewFile(id) {
+    const input = document.getElementById('foto_' + id);
+    const label = document.getElementById('label_foto_' + id);
+    const icon = document.getElementById('icon_foto_' + id);
+    const text = document.getElementById('text_foto_' + id);
+    
+    if (input.files && input.files[0]) {
+        label.style.borderColor = 'var(--yellow)';
+        label.style.background = 'rgba(234, 179, 8, 0.05)';
+        icon.textContent = '✓';
+        icon.style.opacity = '1';
+        icon.style.color = 'var(--yellow)';
+        text.textContent = 'Capturada';
+        text.style.color = 'var(--yellow)';
+    }
+}
+</script>
+{% endblock %}

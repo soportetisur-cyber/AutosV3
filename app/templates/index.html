@@ -1,0 +1,263 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Control Vehicular{% endblock %}
+
+{% block content %}
+<div class="page">
+    <header style="margin-bottom: 2rem;">
+        <h1 style="font-size: 1.8rem; font-weight: 700; margin-bottom: 0.25rem;">Control Vehicular</h1>
+        <p style="color: var(--muted); font-size: 0.875rem;">{{ fecha }}</p>
+    </header>
+
+    <div class="grid-4" style="margin-bottom: 1.5rem;">
+        <div class="card stat-card" style="border-top: 3px solid var(--green); cursor: pointer; transition: all 0.2s;" onclick="filtrarFlota('disponible', this)" onmouseover="this.style.transform='translateY(-4px)'" onmouseout="this.style.transform='translateY(0)'">
+            <div>
+                <div class="stat-label">Disponibles</div>
+                <div class="stat-num" style="color: var(--green);">{{ stats.disponible }}</div>
+            </div>
+            <div class="stat-icon" style="background: rgba(34,197,94,0.15); color: var(--green);">✓</div>
+        </div>
+        
+        <div class="card stat-card" style="border-top: 3px solid var(--yellow); cursor: pointer; transition: all 0.2s;" onclick="filtrarFlota('en_transito', this)" onmouseover="this.style.transform='translateY(-4px)'" onmouseout="this.style.transform='translateY(0)'">
+            <div>
+                <div class="stat-label">En Tránsito</div>
+                <div class="stat-num" style="color: var(--yellow);">{{ stats.en_transito }}</div>
+            </div>
+            <div class="stat-icon" style="background: rgba(234,179,8,0.15); color: var(--yellow);">~</div>
+        </div>
+
+        <div class="card stat-card" style="border-top: 3px solid var(--blue); cursor: pointer; transition: all 0.2s;" onclick="filtrarFlota('mantenimiento', this)" onmouseover="this.style.transform='translateY(-4px)'" onmouseout="this.style.transform='translateY(0)'">
+            <div>
+                <div class="stat-label">Mantenimiento</div>
+                <div class="stat-num" style="color: var(--blue);">{{ stats.mantenimiento }}</div>
+            </div>
+            <div class="stat-icon" style="background: rgba(59,130,246,0.15); color: var(--blue);">🔧</div>
+        </div>
+
+        <div class="card stat-card" style="border-top: 3px solid var(--red); cursor: pointer; transition: all 0.2s;" onclick="filtrarFlota('fuera_servicio', this)" onmouseover="this.style.transform='translateY(-4px)'" onmouseout="this.style.transform='translateY(0)'">
+            <div>
+                <div class="stat-label">Fuera de Servicio</div>
+                <div class="stat-num" style="color: var(--red);">{{ stats.fuera_servicio }}</div>
+            </div>
+            <div class="stat-icon" style="background: rgba(239,68,68,0.15); color: var(--red);">!</div>
+        </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom: 1.5rem;">
+        <div class="card" style="padding: 1.5rem; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                <div class="stat-icon" style="background: var(--green); color: #000;">↗</div>
+                <div style="text-align: right;">
+                    <div class="stat-label">Salidas Hoy</div>
+                    <div class="stat-num">{{ stats.salidas_hoy }}</div>
+                </div>
+            </div>
+            <a href="{{ url_for('core.registrar_salida') }}" class="btn btn-green" style="width: 100%; justify-content: center;">Registrar Salida</a>
+        </div>
+        <div class="card" style="padding: 1.5rem; display: flex; flex-direction: column; justify-content: space-between;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem;">
+                <div class="stat-icon" style="background: var(--yellow); color: #000;">↙</div>
+                <div style="text-align: right;">
+                    <div class="stat-label">Entradas Hoy</div>
+                    <div class="stat-num">{{ stats.entradas_hoy }}</div>
+                </div>
+            </div>
+            <a href="{{ url_for('core.registrar_entrada') }}" class="btn btn-ghost" style="width: 100%; justify-content: center;">Registrar Entrada</a>
+        </div>
+    </div>
+
+    <div class="grid-2" style="margin-bottom: 1.5rem;">
+        <div class="card" style="padding: 1.5rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem;">
+                <span>📈</span> <span style="font-weight: 600;">Tendencia (7 Días)</span>
+            </div>
+            <div style="height: 250px; width: 100%;">
+                <canvas id="chartTendencia"></canvas>
+            </div>
+        </div>
+        <div class="card" style="padding: 1.5rem;">
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 1rem;">
+                <span>📊</span> <span style="font-weight: 600;">Distribución de Flota</span>
+            </div>
+            <div style="height: 250px; width: 100%;">
+                <canvas id="chartDistribucion"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid-2" style="align-items: start; margin-bottom: 2rem;">
+        
+        <div class="card" id="seccion-detalle">
+            <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <h3 id="titulo-tabla" style="font-weight: 600; font-size: 1rem; color: var(--text);">📋 Flota</h3>
+                <button onclick="filtrarFlota('todos', null)" class="btn btn-ghost" style="padding: 0.3rem 0.6rem; font-size: 0.7rem;">Ver todos</button>
+            </div>
+            <div style="max-height: 400px; overflow-y: auto; -webkit-overflow-scrolling: touch;">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Placa</th>
+                            <th>Estado</th>
+                            <th>Asignación / Destino</th>
+                        </tr>
+                    </thead>
+                    <tbody id="body-vehiculos">
+                        {% for v in vehiculos_dashboard %}
+                        <tr class="fila-vehiculo" data-estado="{{ v.estado }}">
+                            <td>
+                                <strong class="mono" style="color:var(--text);">{{ v.placa }}</strong><br>
+                                <span style="font-size: 0.75rem; color: var(--muted);">{{ v.marca }}</span>
+                            </td>
+                            <td>
+                                <span class="badge 
+                                    {% if v.estado == 'disponible' %}badge-green
+                                    {% elif v.estado == 'en_transito' %}badge-yellow
+                                    {% elif v.estado == 'mantenimiento' %}badge-blue
+                                    {% else %}badge-red{% endif %}">
+                                    {{ v.estado|replace('_', ' ')|title }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if v.estado == 'en_transito' %}
+                                    <span style="font-weight:500; color: var(--text);">{{ v.conductor or '—' }}</span><br>
+                                    <span style="font-size:0.75rem; color:var(--muted);">Destino: {{ v.destino or '—' }}</span>
+                                {% else %}
+                                    <span style="color:var(--muted); font-size:0.8rem;">En base</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        <tr id="fila-vacia" style="display: none;">
+                            <td colspan="3">
+                                <div class="empty-state" style="padding: 2rem;">
+                                    <div class="empty-icon" style="font-size: 1.5rem;">🚗</div>
+                                    <p style="font-size: 0.8rem;">No hay unidades en esta categoría.</p>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div style="padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--border);">
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <span style="color: var(--yellow);">⚡</span> <span style="font-weight: 600;">Actividad Reciente</span>
+                </div>
+            </div>
+            <div style="max-height: 400px; overflow-y: auto; -webkit-overflow-scrolling: touch;">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>Tipo</th>
+                            <th>Fecha/Hora</th>
+                            <th>Detalle</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for a in actividad %}
+                        <tr>
+                            <td>
+                                <span class="badge {% if a.tipo == 'salida' %}badge-green{% else %}badge-yellow{% endif %}" style="font-size: 0.65rem;">
+                                    {{ '↗ SALIDA' if a.tipo == 'salida' else '↙ ENTRADA' }}
+                                </span>
+                            </td>
+                            <td class="mono" style="font-size:0.75rem; color: var(--muted2);">{{ a.fecha_hora[:16] }}</td>
+                            <td>
+                                <strong style="color: var(--text);">{{ a.placa }}</strong> <span style="font-size: 0.8rem; color: var(--muted);">· {{ a.nombre_completo }}</span><br>
+                                <span style="font-size: 0.75rem; color: var(--muted2);">{{ 'Destino: ' ~ a.destino if a.tipo == 'salida' else 'Retorno a base' }}</span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // --- LÓGICA DE FILTRADO DE TARJETAS ---
+    function filtrarFlota(estadoBuscado, elementoClickeado) {
+        // 1. Actualizar el título de la tabla
+        const titulos = {
+            'disponible': '🟢 Disponibles',
+            'en_transito': '🟡 En Tránsito',
+            'mantenimiento': '🔵 Mantenimiento',
+            'fuera_servicio': '🔴 Fuera de Servicio',
+            'todos': '📋 Catálogo de Flota'
+        };
+        document.getElementById('titulo-tabla').innerText = titulos[estadoBuscado];
+
+        // 2. Efecto visual de selección en las tarjetas
+        document.querySelectorAll('.stat-card').forEach(card => card.style.backgroundColor = 'var(--surface)');
+        if (elementoClickeado) {
+            elementoClickeado.style.backgroundColor = 'var(--surface2)';
+        }
+
+        // 3. Ocultar o mostrar las filas de la tabla
+        const filas = document.querySelectorAll('.fila-vehiculo');
+        let contadorVisibles = 0;
+
+        filas.forEach(fila => {
+            if (estadoBuscado === 'todos' || fila.getAttribute('data-estado') === estadoBuscado) {
+                fila.style.display = '';
+                contadorVisibles++;
+            } else {
+                fila.style.display = 'none';
+            }
+        });
+
+        // 4. Mostrar mensaje de "No hay unidades" si la categoría está vacía
+        document.getElementById('fila-vacia').style.display = (contadorVisibles === 0) ? '' : 'none';
+
+        // 5. Hacer scroll automático hacia la tabla (solo en celulares)
+        if (estadoBuscado !== 'todos' && window.innerWidth < 768) {
+            document.getElementById('seccion-detalle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+
+    // Inicializar mostrando todas las unidades
+    document.addEventListener('DOMContentLoaded', () => {
+        filtrarFlota('todos', null);
+    });
+
+    // --- LÓGICA DE LAS GRÁFICAS ---
+    const gData = {{ datos_grafica | tojson | safe }};
+    
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.font.family = "'Space Grotesk', sans-serif";
+
+    const ctxTendencia = document.getElementById('chartTendencia');
+    if (ctxTendencia) {
+        new Chart(ctxTendencia, {
+            type: 'line',
+            data: {
+                labels: gData.labels,
+                datasets: [
+                    { label: 'Salidas', data: gData.salidas, borderColor: '#22c55e', backgroundColor: 'rgba(34,197,94,0.1)', tension: 0.4, fill: true, borderWidth: 2 },
+                    { label: 'Entradas', data: gData.entradas, borderColor: '#eab308', backgroundColor: 'rgba(234,179,8,0.1)', tension: 0.4, fill: true, borderWidth: 2 }
+                ]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } }, scales: { x: { grid: { color: '#1e2230' } }, y: { ticks: { stepSize: 1 }, grid: { color: '#1e2230' } } } }
+        });
+    }
+
+    const ctxDistribucion = document.getElementById('chartDistribucion');
+    if (ctxDistribucion) {
+        new Chart(ctxDistribucion, {
+            type: 'doughnut',
+            data: {
+                labels: ['Disponibles', 'En Tránsito', 'Mantenimiento', 'Fuera de Servicio'],
+                datasets: [{
+                    data: [{{ stats.disponible }}, {{ stats.en_transito }}, {{ stats.mantenimiento }}, {{ stats.fuera_servicio }}],
+                    backgroundColor: ['#22c55e', '#eab308', '#3b82f6', '#ef4444'], borderWidth: 0, hoverOffset: 5
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { padding: 20, usePointStyle: true } } }, cutout: '75%' }
+        });
+    }
+</script>
+{% endblock %}

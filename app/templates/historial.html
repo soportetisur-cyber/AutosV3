@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Historial — Control Vehicular{% endblock %}
+
+{% block content %}
+<div class="page">
+    <header style="margin-bottom:2rem;">
+        <h1 style="font-size:1.5rem;font-weight:700;margin-bottom:0.25rem;">Historial de Registros</h1>
+        <p style="color:var(--muted);font-size:0.875rem;">Últimos 100 movimientos de la flota</p>
+    </header>
+
+    <div class="card" style="padding:0;overflow:hidden;">
+        {% if registros %}
+        <div style="overflow-x:auto; -webkit-overflow-scrolling: touch;">
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Tipo</th>
+                    <th>Fecha / Hora</th>
+                    <th>Placa</th>
+                    <th>Vehículo</th>
+                    <th>Conductor</th>
+                    <th>Destino</th>
+                    <th>Evidencias</th>
+                    <th>Odómetro</th>
+                    <th>Km Recorridos</th>
+                    {% if session.get('rol') == 'admin' %}
+                    <th>Acciones</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+            {% for r in registros %}
+            <tr>
+                <td>
+                    <span class="badge {% if r.tipo == 'salida' %}badge-green{% else %}badge-yellow{% endif %}">
+                        {{ '↗' if r.tipo == 'salida' else '↙' }} {{ r.tipo|title }}
+                    </span>
+                </td>
+                <td class="mono" style="font-size:0.775rem;color:var(--muted);独立">{{ r.fecha_hora[:16] if r.fecha_hora else '—' }}</td>
+                <td><span class="mono" style="color:var(--text);font-weight:600;">{{ r.placa }}</span></td>
+                <td>{{ r.marca }} {{ r.modelo }}</td>
+                <td>{{ r.conductor_nombre }}</td>
+                <td>{{ r.destino or '—' }}</td>
+                
+                <td>
+                    {% if r.fotos %}
+                        <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                            {% for foto in r.fotos.split(',') %}
+                                {% if foto %}
+                                <div style="cursor: pointer;" onclick="openLightbox('{{ url_for('static', filename='evidencias/' + foto) }}')">
+                                    <img src="{{ url_for('static', filename='evidencias/' + foto) }}" 
+                                         style="width: 36px; height: 36px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); transition: transform 0.15s;" 
+                                         onmouseover="this.style.transform='scale(1.08)'" 
+                                         onmouseout="this.style.transform='scale(1)'"
+                                         alt="Evidencia">
+                                </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <span style="color: var(--muted); font-size: 0.8rem;">—</span>
+                    {% endif %}
+                </td>
+
+                <td class="mono">{{ r.odometro_salida or r.odometro_entrada or '—' }}</td>
+                <td class="mono" style="color:{% if r.km_recorridos %}var(--green){% else %}var(--muted){% endif %};">
+                    {% if r.km_recorridos %}+{{ r.km_recorridos }} km{% else %}—{% endif %}
+                </td>
+
+                {% if session.get('rol') == 'admin' %}
+                <td>
+                    <form method="POST" action="{{ url_for('core.eliminar_registro', id=r.id) }}" 
+                          onsubmit="return confirm('⚠️ ¿ADVERTENCIA CRÍTICA?\n\n¿Estás seguro de eliminar este registro permanentemente?\nEsto borrará todas las fotos asociadas de los servidores de almacenamiento y no se podrá deshacer.');" style="display:inline;">
+                        <button type="submit" class="btn badge-red" style="padding:0.3rem 0.6rem; font-size:0.75rem; border:none; cursor:pointer;">🗑️ Purgar</button>
+                    </form>
+                </td>
+                {% endif %}
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <div class="empty-icon">◷</div>
+            <p>No hay registros aún</p>
+            <a href="{{ url_for('core.registrar_salida') }}" class="btn btn-green" style="margin-top:0.5rem;">Registrar primera salida</a>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div id="lightboxModal" style="display: none; position: fixed; z-index: 9999; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(10, 12, 16, 0.95); align-items: center; justify-content: center; padding: 1rem; backdrop-filter: blur(4px);">
+    <span onclick="closeLightbox()" style="position: absolute; top: 1rem; right: 1.5rem; color: #fff; font-size: 2.5rem; font-weight: 300; cursor: pointer; user-select: none; transition: color 0.2s;" onmouseover="this.style.color='var(--green)'" onmouseout="this.style.color='#fff'">&times;</span>
+    <img id="lightboxImg" style="max-width: 100%; max-height: 85vh; object-fit: contain; border-radius: 8px; box-shadow: 0 20px 50px rgba(0,0,0,0.7); border: 1px solid var(--border);">
+</div>
+
+<script>
+function openLightbox(src) {
+    const modal = document.getElementById('lightboxModal');
+    const img = document.getElementById('lightboxImg');
+    modal.style.display = 'flex';
+    img.src = src;
+    document.body.style.overflow = 'hidden';
+}
+
+function closeLightbox() {
+    document.getElementById('lightboxModal').style.display = 'none';
+    document.body.style.overflow = 'auto';
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeLightbox();
+});
+
+document.getElementById('lightboxModal').addEventListener('click', function(e) {
+    if (e.target === this) closeLightbox();
+});
+</script>
+{% endblock %}
